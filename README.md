@@ -41,7 +41,7 @@ O contrato fonte é src/main/resources/openapi/swagger.yaml. As interfaces e DTO
     mvn generate-sources
     mvn test
 
-Swagger UI: /swagger-ui.html. OpenAPI gerado: /api-docs.
+Swagger UI: /swagger-ui.html. OpenAPI gerado: /api-docs. Os dois ficam desligados por padrão, inclusive em produção; o docker-compose.yml liga com SPRINGDOC_ENABLED=true.
 
 ## Consistência e desempenho
 
