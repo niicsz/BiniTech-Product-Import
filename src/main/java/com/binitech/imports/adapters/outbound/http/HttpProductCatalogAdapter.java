@@ -16,15 +16,24 @@ public class HttpProductCatalogAdapter implements ProductCatalogPort {
   private static final int LOOKUP_BATCH = 500;
   private final RestClient client;
   private final String serviceKey;
+  private final UnreachableServiceRetry requestRetry;
+  private final UnreachableServiceRetry batchRetry;
 
-  public HttpProductCatalogAdapter(RestClient client, String serviceKey) {
+  public HttpProductCatalogAdapter(
+      RestClient client,
+      String serviceKey,
+      UnreachableServiceRetry requestRetry,
+      UnreachableServiceRetry batchRetry) {
     this.client = client;
     this.serviceKey = serviceKey;
+    this.requestRetry = requestRetry;
+    this.batchRetry = batchRetry;
   }
 
   @Override
   public void assertAuthorized(SessionIdentity identity) {
     invoke(
+        requestRetry,
         () -> {
           client
               .post()
@@ -46,6 +55,7 @@ public class HttpProductCatalogAdapter implements ProductCatalogPort {
       List<String> batch = source.subList(start, Math.min(source.size(), start + LOOKUP_BATCH));
       LookupResponse response =
           invoke(
+              requestRetry,
               () ->
                   client
                       .post()
@@ -72,6 +82,7 @@ public class HttpProductCatalogAdapter implements ProductCatalogPort {
         rows.stream().map(row -> ApplyCommand.from(jobId, row, configuration)).toList();
     ApplyResponse response =
         invoke(
+            batchRetry,
             () ->
                 client
                     .post()
@@ -97,9 +108,10 @@ public class HttpProductCatalogAdapter implements ProductCatalogPort {
         .toList();
   }
 
-  private <T> T invoke(java.util.function.Supplier<T> operation) {
+  private static <T> T invoke(
+      UnreachableServiceRetry retry, java.util.function.Supplier<T> operation) {
     try {
-      return operation.get();
+      return retry.call(operation);
     } catch (RestClientResponseException exception) {
       if (exception.getStatusCode().value() == 401 || exception.getStatusCode().value() == 403)
         throw new AccessDeniedException("Usuário sem permissão para importar produtos.");
